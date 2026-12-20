@@ -9,25 +9,15 @@ namespace MouseGesture.Core.Recognition;
 /// While a side modifier button (the "back" X1 or "forward" X2) is held, wheel notches
 /// (vertical and horizontal) are suppressed and re-emitted with an amplified delta so
 /// scrolling moves further per notch.
-/// <list type="bullet">
-/// <item>Pressed and released without wheel movement → a normal click of that button is
-/// synthesized so its usual action (e.g. browser back) still works.</item>
-/// <item>Held without wheel movement for <see cref="HoldTimeoutMs"/> → the hold is handed
-/// back to the system as a normal press, so push-to-talk and similar bindings work.</item>
-/// </list>
+/// On release, if the wheel was not used while the button was down (however long it was
+/// held), a normal click of that button is synthesized so its usual action (e.g. browser
+/// back) still works. The hold itself is never handed back to the system.
 ///
 /// The hook callback only decides suppression and queues work; all synthetic input runs
 /// on the shared <see cref="IWorkQueue"/>, never on the hook thread.
 /// </summary>
 public sealed class WheelAmplifier : IDisposable
 {
-    private enum HoldState
-    {
-        Idle,
-        Capturing,
-        PassThrough,
-    }
-
     // Notches emitted per queue turn (each costs ~1 ms, see Win32InputSynthesizer.Wheel).
     // Anything beyond is re-queued so clicks and gesture chords can interleave.
     private const int MaxNotchesPerCycle = WheelSettings.MaxMultiplier;
@@ -36,14 +26,11 @@ public sealed class WheelAmplifier : IDisposable
     private readonly IDisposable _subscription;
     private readonly IWorkQueue _queue;
     private readonly IInputSynthesizer _input;
-    private readonly TimeProvider _time;
-    private readonly ITimer _holdTimer;
     private readonly Action _flush;
 
-    private HoldState _state;
+    private bool _capturing;
     private TriggerButton _heldButton;
     private bool _wheelUsed;
-    private long _holdArmedAt;
 
     // Accumulated wheel delta, written on the hook thread and drained on the queue thread.
     private int _pendingVertical;
@@ -57,14 +44,11 @@ public sealed class WheelAmplifier : IDisposable
     private TriggerButton _modifier = WheelSettings.Default.Modifier;
     private int _multiplier = WheelSettings.Default.Multiplier;
 
-    public WheelAmplifier(IMouseEventSource source, IWorkQueue queue, IInputSynthesizer input, TimeProvider? time = null)
+    public WheelAmplifier(IMouseEventSource source, IWorkQueue queue, IInputSynthesizer input)
     {
         _queue = queue;
         _input = input;
-        _time = time ?? TimeProvider.System;
         _flush = Flush;
-        _holdTimer = _time.CreateTimer(static s => ((WheelAmplifier)s!).OnHoldTimeout(), this,
-            Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         _subscription = source.Events.Subscribe(this, static (args, self) => self.OnMouseEvent(args));
     }
 
@@ -89,9 +73,6 @@ public sealed class WheelAmplifier : IDisposable
         set { lock (_gate) _multiplier = Math.Clamp(value, WheelSettings.MinMultiplier, WheelSettings.MaxMultiplier); }
     }
 
-    /// <summary>Same meaning as <see cref="GestureRecognizer.HoldTimeoutMs"/>; 0 disables the passthrough.</summary>
-    public int HoldTimeoutMs { get; set; } = 500;
-
     /// <summary>Optional probe on modifier DOWN; returning true leaves the press untouched.</summary>
     public Func<int, int, bool>? ShouldBypass { get; set; }
 
@@ -114,16 +95,12 @@ public sealed class WheelAmplifier : IDisposable
             // 1. Balance a previously-suppressed modifier DOWN with its UP — even if the
             //    feature was just disabled or the modifier was reconfigured mid-hold —
             //    otherwise the app would see a lone UP (or a stuck button).
-            if (_state != HoldState.Idle && _heldButton.Matches(ev, down: false))
+            if (_capturing && _heldButton.Matches(ev, down: false))
             {
                 args.Suppress = true;
+                _capturing = false;
                 var button = _heldButton;
-                var state = _state;
-                _state = HoldState.Idle;
-                StopHoldTimer();
-                if (state == HoldState.PassThrough)
-                    _queue.Post(() => _input.ButtonUp(button));
-                else if (!_wheelUsed)
+                if (!_wheelUsed)
                     _queue.Post(() => _input.ButtonClick(button));
                 return;
             }
@@ -135,42 +112,28 @@ public sealed class WheelAmplifier : IDisposable
             // 2. Start (or restart, replacing any stale capture) on modifier DOWN.
             if (_modifier.Matches(ev, down: true))
             {
-                if (_state == HoldState.PassThrough)
-                {
-                    var stale = _heldButton;
-                    _queue.Post(() => _input.ButtonUp(stale));
-                }
-                _state = HoldState.Idle;
-                StopHoldTimer();
+                _capturing = false;
                 if (ShouldBypass?.Invoke(ev.X, ev.Y) == true)
                     return;
 
-                _state = HoldState.Capturing;
+                _capturing = true;
                 _heldButton = _modifier;
                 _wheelUsed = false;
                 args.Suppress = true;
                 // Drop any sub-notch fraction left from a previous hold (FIFO: runs after
                 // any flush already queued for it).
                 _queue.Post(() => _remainderVertical = _remainderHorizontal = 0);
-
-                var timeout = HoldTimeoutMs;
-                if (timeout > 0)
-                {
-                    _holdArmedAt = _time.GetTimestamp();
-                    _holdTimer.Change(TimeSpan.FromMilliseconds(timeout), Timeout.InfiniteTimeSpan);
-                }
                 return;
             }
 
             // 3. Wheel while the modifier is held.
-            if (_state == HoldState.Capturing && ev.Type is MouseEventType.Wheel or MouseEventType.HWheel)
+            if (_capturing && ev.Type is MouseEventType.Wheel or MouseEventType.HWheel)
             {
                 // NOTE: we can't validate "is the button still physically down?" via
                 // GetAsyncKeyState here — because we suppressed the button's DOWN, the
                 // system's async key state never registered it. Capture is instead cleared
                 // by the modifier UP, or replaced when the modifier is pressed again.
                 _wheelUsed = true;
-                StopHoldTimer();
                 args.Suppress = true;
                 var amount = ev.WheelDelta * _multiplier;
                 if (ev.Type == MouseEventType.Wheel)
@@ -181,24 +144,6 @@ public sealed class WheelAmplifier : IDisposable
             }
         }
     }
-
-    private void OnHoldTimeout()
-    {
-        lock (_gate)
-        {
-            if (_state != HoldState.Capturing || _wheelUsed)
-                return;
-            var timeout = HoldTimeoutMs;
-            if (timeout <= 0 || _time.GetElapsedTime(_holdArmedAt).TotalMilliseconds < timeout - 1)
-                return;
-
-            _state = HoldState.PassThrough;
-            var button = _heldButton;
-            _queue.Post(() => _input.ButtonDown(button));
-        }
-    }
-
-    private void StopHoldTimer() => _holdTimer.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
 
     private void ScheduleFlush()
     {
@@ -234,9 +179,5 @@ public sealed class WheelAmplifier : IDisposable
         return count > batch;
     }
 
-    public void Dispose()
-    {
-        _subscription.Dispose();
-        _holdTimer.Dispose();
-    }
+    public void Dispose() => _subscription.Dispose();
 }

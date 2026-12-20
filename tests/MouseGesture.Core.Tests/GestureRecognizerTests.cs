@@ -196,6 +196,34 @@ public sealed class GestureRecognizerTests
     }
 
     [TestMethod]
+    public void SideButtonTrigger_LongHold_ClicksOnReleaseOnly()
+    {
+        _recognizer.Trigger = TriggerButton.XButton1;
+        _recognizer.HoldTimeoutMs = 500;
+        Assert.IsTrue(_source.Send(MouseEventType.XButtonDown, xButton: 1));
+        _time.Advance(TimeSpan.FromSeconds(2));
+        Assert.IsEmpty(_input.Calls, "a side button is never passed through on a long hold");
+
+        Assert.IsTrue(_source.Send(MouseEventType.XButtonUp, xButton: 1));
+        CollectionAssert.AreEqual(new[] { "click:XButton1" }, _input.Calls);
+        Assert.IsEmpty(_recognized);
+    }
+
+    [TestMethod]
+    public void SideButtonTrigger_LongHoldThenMove_RecognizesGesture()
+    {
+        _recognizer.Trigger = TriggerButton.XButton1;
+        _recognizer.HoldTimeoutMs = 500;
+        _source.Send(MouseEventType.XButtonDown, xButton: 1);
+        _time.Advance(TimeSpan.FromSeconds(2));
+        _source.Move(40, 0);
+        _source.Send(MouseEventType.XButtonUp, 40, 0, xButton: 1);
+
+        CollectionAssert.AreEqual(new[] { "R" }, _recognized);
+        Assert.IsEmpty(_input.Calls);
+    }
+
+    [TestMethod]
     public void DisableMidHold_SwallowsUp_NoClick()
     {
         Down();

@@ -233,7 +233,6 @@ public sealed class AppController
         _recognizer.Trigger = s.Trigger;
         _recognizer.HoldTimeoutMs = s.HoldTimeoutMs;
         _recognizer.IsEnabled = !IsPaused;
-        _wheel.HoldTimeoutMs = s.HoldTimeoutMs;
         _wheel.Apply(s.Wheel with { Enabled = s.IsWheelEffective && !IsPaused });
         _middleClick.HoldTimeoutMs = s.HoldTimeoutMs;
         // The recognizer owns the middle button when it is the gesture trigger, so the

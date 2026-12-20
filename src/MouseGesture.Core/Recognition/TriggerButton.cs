@@ -23,6 +23,14 @@ public static class TriggerButtonExtensions
         _ => false,
     };
 
+    /// <summary>
+    /// True for the side buttons (X1 "back", X2 "forward"). A held side button is never
+    /// handed back to the system: its own action runs on release only if nothing else
+    /// (wheel, gesture) was done while it was down.
+    /// </summary>
+    public static bool IsSideButton(this TriggerButton button)
+        => button is TriggerButton.XButton1 or TriggerButton.XButton2;
+
     /// <summary>The other side button (X1 ↔ X2); other buttons map to X1.</summary>
     public static TriggerButton OtherSideButton(this TriggerButton button)
         => button == TriggerButton.XButton1 ? TriggerButton.XButton2 : TriggerButton.XButton1;

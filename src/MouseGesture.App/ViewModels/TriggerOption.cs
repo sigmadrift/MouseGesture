@@ -17,7 +17,7 @@ public sealed record TriggerOption(TriggerButton Value, string Display)
     /// buttons (X1/X2) so the feature can't break hold/drag of Right/Middle.
     /// </summary>
     public static IReadOnlyList<TriggerOption> WheelModifiers { get; } =
-        All.Where(o => o.Value is TriggerButton.XButton1 or TriggerButton.XButton2).ToArray();
+        All.Where(o => WheelSettings.IsValidModifier(o.Value)).ToArray();
 
     public static TriggerOption ForValue(TriggerButton value)
         => All.FirstOrDefault(o => o.Value == value) ?? All[0];

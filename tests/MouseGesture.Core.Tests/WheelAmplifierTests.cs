@@ -8,7 +8,6 @@ public sealed class WheelAmplifierTests
 {
     private FakeMouseSource _source = null!;
     private RecordingSynthesizer _input = null!;
-    private ManualTimeProvider _time = null!;
     private WheelAmplifier _amp = null!;
 
     [TestInitialize]
@@ -16,8 +15,7 @@ public sealed class WheelAmplifierTests
     {
         _source = new FakeMouseSource();
         _input = new RecordingSynthesizer();
-        _time = new ManualTimeProvider();
-        _amp = new WheelAmplifier(_source, new ImmediateQueue(), _input, _time);
+        _amp = new WheelAmplifier(_source, new ImmediateQueue(), _input);
         _amp.Apply(new WheelSettings(true, TriggerButton.XButton1, 3));
     }
 
@@ -72,24 +70,13 @@ public sealed class WheelAmplifierTests
     }
 
     [TestMethod]
-    public void PressWithoutWheel_Clicks()
+    public void PressWithoutWheel_NothingUntilRelease_ThenClicks()
     {
-        X1Down();
-        X1Up();
-        CollectionAssert.AreEqual(new[] { "click:XButton1" }, _input.Calls);
-    }
-
-    [TestMethod]
-    public void LongHoldWithoutWheel_PassesThrough()
-    {
-        _amp.HoldTimeoutMs = 400;
-        X1Down();
-        _time.Advance(TimeSpan.FromMilliseconds(400));
-        CollectionAssert.AreEqual(new[] { "down:XButton1" }, _input.Calls);
-
-        Assert.IsFalse(_source.Send(MouseEventType.Wheel, wheelDelta: 120), "no amplification after passthrough");
+        Assert.IsTrue(X1Down());
+        _source.Move(200, 0);
+        Assert.IsEmpty(_input.Calls, "a held side button is never handed to apps as a press");
         Assert.IsTrue(X1Up());
-        CollectionAssert.AreEqual(new[] { "down:XButton1", "up:XButton1" }, _input.Calls);
+        CollectionAssert.AreEqual(new[] { "click:XButton1" }, _input.Calls);
     }
 
     [TestMethod]
