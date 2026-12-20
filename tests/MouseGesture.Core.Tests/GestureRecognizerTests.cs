@@ -32,6 +32,36 @@ public sealed class GestureRecognizerTests
     private bool Up(int x = 0, int y = 0) => _source.Send(MouseEventType.RightUp, x, y);
 
     [TestMethod]
+    public void PlainClick_WithClickAction_RaisesClickedInsteadOfClicking()
+    {
+        var clicked = new List<IGestureAction>();
+        _recognizer.Clicked.Subscribe(clicked.Add);
+        _recognizer.ClickAction = BuiltInActions.TaskView;
+
+        Assert.IsTrue(Down());
+        Assert.IsTrue(Up());
+
+        CollectionAssert.AreEqual(new[] { BuiltInActions.TaskView }, clicked);
+        Assert.IsEmpty(_input.Calls);
+        Assert.IsEmpty(_recognized);
+    }
+
+    [TestMethod]
+    public void Gesture_WithClickAction_DoesNotRaiseClicked()
+    {
+        var clicked = new List<IGestureAction>();
+        _recognizer.Clicked.Subscribe(clicked.Add);
+        _recognizer.ClickAction = BuiltInActions.TaskView;
+
+        Down();
+        _source.Move(40, 0);
+        Up(40, 0);
+
+        CollectionAssert.AreEqual(new[] { "R" }, _recognized);
+        Assert.IsEmpty(clicked);
+    }
+
+    [TestMethod]
     public void MultiStroke_RecognizedOnRelease()
     {
         Assert.IsTrue(Down());

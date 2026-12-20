@@ -76,6 +76,23 @@
                     </Grid>
 
                     <Grid ColumnDefinitions="160,*">
+                        <TextBlock Classes="label" Text="휠 클릭 동작" VerticalAlignment="Top" Margin="0,6,0,0"/>
+                        <StackPanel Grid.Column="1" Spacing="4">
+                            <ComboBox ItemsSource="{Binding MiddleClickOptions}"
+                                      SelectedItem="{Binding SelectedMiddleClick}"
+                                      Width="320" HorizontalAlignment="Left">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:MiddleClickOption">
+                                        <TextBlock Text="{Binding Display}"/>
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <TextBlock Opacity="0.6" FontSize="11" TextWrapping="Wrap"
+                                       Text="휠(가운데 버튼)을 짧게 클릭하면 선택한 동작을 실행합니다. 누른 채 움직이거나 '누르고 기다리면' 시간 이상 누르면 원래 가운데 버튼 동작으로 넘겨줍니다. 트리거 버튼이 가운데 버튼이면 누른 채 움직이는 것은 제스처로 인식됩니다."/>
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid ColumnDefinitions="160,*">
                         <TextBlock Classes="label" Text="일시정지"/>
                         <ToggleSwitch Grid.Column="1"
                                       IsChecked="{Binding IsPaused}"

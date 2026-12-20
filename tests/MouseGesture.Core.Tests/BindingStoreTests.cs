@@ -47,7 +47,8 @@ public sealed class BindingStoreTests
             new WheelSettings(false, TriggerButton.XButton2, 7),
             HoldTimeoutMs: 800,
             DisableInFullscreen: false,
-            ExcludedApps: ["game.exe", "other.exe"]);
+            ExcludedApps: ["game.exe", "other.exe"],
+            MiddleClickAction: BuiltInActions.TaskView);
         store.Save(map, settings);
 
         var reloaded = store.Load();
@@ -58,6 +59,14 @@ public sealed class BindingStoreTests
         Assert.AreEqual(800, reloaded.Settings.HoldTimeoutMs);
         Assert.IsFalse(reloaded.Settings.DisableInFullscreen);
         CollectionAssert.AreEqual(new[] { "game.exe", "other.exe" }, reloaded.Settings.ExcludedApps.ToArray());
+        Assert.AreSame(BuiltInActions.TaskView, reloaded.Settings.MiddleClickAction);
+    }
+
+    [TestMethod]
+    public void Load_UnknownMiddleClickAction_IsOff()
+    {
+        File.WriteAllText(_tempPath, """{ "bindings": [], "middleClickActionId": "DoesNotExist" }""");
+        Assert.IsNull(NewStore().Load().Settings.MiddleClickAction);
     }
 
     [TestMethod]
@@ -119,6 +128,7 @@ public sealed class BindingStoreTests
         Assert.AreEqual(AppSettings.Default.HoldTimeoutMs, s.HoldTimeoutMs);
         Assert.AreEqual(AppSettings.Default.DisableInFullscreen, s.DisableInFullscreen);
         Assert.IsEmpty(s.ExcludedApps);
+        Assert.IsNull(s.MiddleClickAction);
     }
 
     [TestMethod]
