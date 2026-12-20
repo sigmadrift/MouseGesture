@@ -13,9 +13,10 @@ namespace MouseGesture.Core.Recognition;
 /// <item>if not (a plain or slightly shaky click), a synthesized click of the same
 /// button is sent so the app under the cursor still sees its normal behavior.</item>
 /// </list>
-/// If the button is held without moving for <see cref="HoldTimeoutMs"/>, the hold is
-/// handed back to the system (a synthesized DOWN, and later UP) so press-and-hold uses
-/// such as right-drag keep working.
+/// If the right or middle button is held without moving for <see cref="HoldTimeoutMs"/>,
+/// the hold is handed back to the system (a synthesized DOWN, and later UP) so
+/// press-and-hold uses such as right-drag keep working. A side button (X1/X2) is never
+/// handed back: however long it is held, its release is a click unless a gesture was drawn.
 ///
 /// All state changes happen under a lock shared by the hook thread, the hold timer and
 /// the UI thread (settings); synthetic input is posted to an <see cref="IWorkQueue"/>.
@@ -95,8 +96,9 @@ public sealed class GestureRecognizer : IDisposable
     public int InitialDeadZone { get; set; } = 10;
 
     /// <summary>
-    /// Milliseconds the trigger may be held without moving before the hold is passed
-    /// through to the app as a normal press. 0 disables the passthrough.
+    /// Milliseconds a right or middle trigger may be held without moving before the hold
+    /// is passed through to the app as a normal press. 0 disables the passthrough.
+    /// Side-button triggers ignore it.
     /// </summary>
     public int HoldTimeoutMs { get; set; } = 500;
 
@@ -212,7 +214,7 @@ public sealed class GestureRecognizer : IDisposable
         _scale = Math.Max(0.5, DpiScale?.Invoke(x, y) ?? 1.0);
 
         var timeout = HoldTimeoutMs;
-        if (timeout > 0)
+        if (timeout > 0 && !_heldButton.IsSideButton())
         {
             _holdArmedAt = _time.GetTimestamp();
             _holdTimer.Change(TimeSpan.FromMilliseconds(timeout), Timeout.InfiniteTimeSpan);

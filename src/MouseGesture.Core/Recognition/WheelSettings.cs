@@ -16,8 +16,7 @@ public sealed record WheelSettings(bool Enabled, TriggerButton Modifier, int Mul
     /// suppressing them to capture a scroll would break their hold/drag behavior
     /// (e.g. middle-button autoscroll, right-drag), and Right is normally the trigger.
     /// </summary>
-    public static bool IsValidModifier(TriggerButton button) =>
-        button is TriggerButton.XButton1 or TriggerButton.XButton2;
+    public static bool IsValidModifier(TriggerButton button) => button.IsSideButton();
 
     /// <summary>Returns a copy with the multiplier clamped and the modifier coerced to a valid side button.</summary>
     public WheelSettings Normalized() => this with

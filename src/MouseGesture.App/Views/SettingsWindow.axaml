@@ -121,7 +121,7 @@
                                 <TextBlock Classes="label" Text="ms 후 원래 동작 (0 = 사용 안 함)"/>
                             </StackPanel>
                             <TextBlock Opacity="0.6" FontSize="11" TextWrapping="Wrap"
-                                       Text="트리거/휠 증폭 버튼을 움직이지 않고 이 시간 이상 누르고 있으면 일반 누름으로 넘겨줍니다. 우클릭 드래그, 푸시투토크 같은 '누르고 있기' 동작이 그대로 동작합니다."/>
+                                       Text="오른쪽/가운데 버튼을 움직이지 않고 이 시간 이상 누르고 있으면 일반 누름으로 넘겨줍니다. 우클릭 드래그 같은 '누르고 있기' 동작이 그대로 동작합니다. 사이드 버튼(X1/X2)은 오래 눌러도 넘겨주지 않고, 떼기 전에 휠이나 제스처를 쓰지 않았을 때만 뗄 때 원래 동작(뒤로/앞으로)을 실행합니다."/>
                         </StackPanel>
                     </Grid>
 
@@ -169,9 +169,9 @@
                 <StackPanel Spacing="12">
                     <TextBlock Classes="section-title" Text="휠 증폭"/>
                     <TextBlock Opacity="0.7" FontSize="12" TextWrapping="Wrap"
-                               Text="지정한 사이드 버튼(기본: '뒤로' X1)을 누른 채 휠을 굴리면 한 칸당 설정한 배수만큼 스크롤합니다. 버튼만 짧게 누르면 원래 동작(예: 뒤로 가기)이 그대로 전달됩니다."/>
+                               Text="지정한 사이드 버튼(기본: '뒤로' X1)을 누른 채 휠을 굴리면 한 칸당 설정한 배수만큼 스크롤합니다. 휠을 굴리지 않고 떼면 오래 누르고 있었어도 원래 동작(예: 뒤로 가기)이 그대로 전달됩니다."/>
                     <TextBlock Opacity="0.6" FontSize="11" TextWrapping="Wrap"
-                               Text="※ 휠을 굴리지 않고 계속 누르고 있으면 '누르고 기다리면' 시간 뒤에 일반 누름으로 넘겨줍니다. 오른쪽/가운데 버튼의 드래그를 깨뜨리지 않도록 사이드 버튼(X1/X2)만 선택할 수 있고, 배수가 1이면 버튼을 가로채지 않습니다."/>
+                               Text="※ 이 버튼은 오래 눌러도 일반 누름으로 넘겨주지 않으므로, 누르고 있는 동안 동작하는 기능(푸시투토크 등)에는 쓸 수 없습니다. 오른쪽/가운데 버튼의 드래그를 깨뜨리지 않도록 사이드 버튼(X1/X2)만 선택할 수 있고, 배수가 1이면 버튼을 가로채지 않습니다."/>
                     <TextBlock Foreground="{DynamicResource SystemControlErrorTextForegroundBrush}"
                                FontSize="12" TextWrapping="Wrap"
                                IsVisible="{Binding IsWheelBlockedByTrigger}"
