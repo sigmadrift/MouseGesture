@@ -1,15 +1,18 @@
 using System.Collections.Immutable;
+using MouseGesture.Core.Actions;
 using MouseGesture.Core.Recognition;
 
 namespace MouseGesture.Core.Persistence;
 
 /// <summary>Everything persisted besides the gesture map.</summary>
+/// <param name="MiddleClickAction">Action run by a short wheel click; null = off.</param>
 public sealed record AppSettings(
     TriggerButton Trigger,
     WheelSettings Wheel,
     int HoldTimeoutMs,
     bool DisableInFullscreen,
-    ImmutableArray<string> ExcludedApps)
+    ImmutableArray<string> ExcludedApps,
+    IGestureAction? MiddleClickAction)
 {
     public const int MinHoldTimeoutMs = 0;
     public const int MaxHoldTimeoutMs = 5000;
@@ -19,7 +22,8 @@ public sealed record AppSettings(
         WheelSettings.Default,
         HoldTimeoutMs: 500,
         DisableInFullscreen: true,
-        ExcludedApps: []);
+        ExcludedApps: [],
+        MiddleClickAction: null);
 
     /// <summary>Clamps ranges and normalizes/dedups the excluded process names.</summary>
     public AppSettings Normalized() => this with

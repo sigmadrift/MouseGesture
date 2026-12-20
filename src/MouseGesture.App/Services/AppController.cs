@@ -9,7 +9,7 @@ namespace MouseGesture.App.Services;
 /// Single owner of the app's user-facing state (settings, pause, autostart, bindings).
 /// The tray menu and the settings window both read from and write through this class,
 /// so they can never disagree, and the runtime components (recognizer, wheel amplifier,
-/// app filter) are always derived from one place.
+/// wheel click, app filter) are always derived from one place.
 ///
 /// UI thread only. Saves are debounced so e.g. typing in a number box doesn't hit the disk
 /// on every keystroke; <see cref="FlushSave"/> forces pending changes out (on exit).
@@ -20,6 +20,7 @@ public sealed class AppController
 
     private readonly GestureRecognizer _recognizer;
     private readonly WheelAmplifier _wheel;
+    private readonly MiddleClickTrigger _middleClick;
     private readonly ScreenProbe _probe;
     private readonly BindingStore _store;
     private readonly DispatcherTimer _saveTimer;
@@ -32,6 +33,7 @@ public sealed class AppController
         BindingStore store,
         GestureRecognizer recognizer,
         WheelAmplifier wheel,
+        MiddleClickTrigger middleClick,
         ScreenProbe probe)
     {
         Map = map;
@@ -40,6 +42,7 @@ public sealed class AppController
         _store = store;
         _recognizer = recognizer;
         _wheel = wheel;
+        _middleClick = middleClick;
         _probe = probe;
         _saveTimer = new DispatcherTimer { Interval = SaveDelay };
         _saveTimer.Tick += (_, _) => FlushSave();
@@ -121,6 +124,12 @@ public sealed class AppController
     {
         if (Settings.Wheel.Multiplier != multiplier)
             Update(Settings with { Wheel = Settings.Wheel with { Multiplier = multiplier } });
+    }
+
+    public void SetMiddleClickAction(IGestureAction? action)
+    {
+        if (Settings.MiddleClickAction != action)
+            Update(Settings with { MiddleClickAction = action });
     }
 
     public void SetHoldTimeout(int milliseconds)
@@ -226,6 +235,13 @@ public sealed class AppController
         _recognizer.IsEnabled = !IsPaused;
         _wheel.HoldTimeoutMs = s.HoldTimeoutMs;
         _wheel.Apply(s.Wheel with { Enabled = s.IsWheelEffective && !IsPaused });
+        _middleClick.HoldTimeoutMs = s.HoldTimeoutMs;
+        // The recognizer owns the middle button when it is the gesture trigger, so the
+        // wheel click is then its plain (strokeless) click.
+        var click = IsPaused ? null : s.MiddleClickAction;
+        var viaTrigger = s.Trigger == TriggerButton.Middle;
+        _recognizer.ClickAction = viaTrigger ? click : null;
+        _middleClick.Action = viaTrigger ? null : click;
         _probe.Configure(s.ExcludedApps, s.DisableInFullscreen);
     }
 

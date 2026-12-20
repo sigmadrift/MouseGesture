@@ -1,3 +1,4 @@
+using MouseGesture.Core.Actions;
 using MouseGesture.Core.Hooks;
 using MouseGesture.Core.Input;
 using R3;
@@ -36,6 +37,7 @@ public sealed class GestureRecognizer : IDisposable
     private readonly object _gate = new();
     private readonly Subject<Gesture> _recognized = new();
     private readonly Subject<Direction> _strokeAdded = new();
+    private readonly Subject<IGestureAction> _clicked = new();
     private readonly IDisposable _subscription;
     private readonly IWorkQueue _queue;
     private readonly IInputSynthesizer _input;
@@ -54,6 +56,7 @@ public sealed class GestureRecognizer : IDisposable
     private bool _actionFired;
     private bool _isEnabled = true;
     private TriggerButton _trigger = TriggerButton.Right;
+    private IGestureAction? _clickAction;
 
     public GestureRecognizer(IMouseEventSource source, IWorkQueue queue, IInputSynthesizer input, TimeProvider? time = null)
     {
@@ -133,7 +136,20 @@ public sealed class GestureRecognizer : IDisposable
         }
     }
 
+    /// <summary>
+    /// When set, a plain click of the trigger (released with no strokes) raises
+    /// <see cref="Clicked"/> with this action instead of being passed on as a click.
+    /// </summary>
+    public IGestureAction? ClickAction
+    {
+        get { lock (_gate) return _clickAction; }
+        set { lock (_gate) _clickAction = value; }
+    }
+
     public Observable<Gesture> Recognized => _recognized;
+
+    /// <summary>Fires with <see cref="ClickAction"/> on a plain click of the trigger.</summary>
+    public Observable<IGestureAction> Clicked => _clicked;
 
     /// <summary>Fires every time a new direction is added to the in-progress gesture (for live overlay).</summary>
     public Observable<Direction> StrokeAdded => _strokeAdded;
@@ -143,6 +159,7 @@ public sealed class GestureRecognizer : IDisposable
         var ev = args.Event;
         Direction? added = null;
         Gesture? recognized = null;
+        IGestureAction? clicked = null;
 
         lock (_gate)
         {
@@ -151,7 +168,7 @@ public sealed class GestureRecognizer : IDisposable
             if (_state != HoldState.Idle && _heldButton.Matches(ev, down: false))
             {
                 args.Suppress = true;
-                recognized = Release();
+                recognized = Release(ref clicked);
             }
             else if (!_isEnabled)
             {
@@ -178,6 +195,8 @@ public sealed class GestureRecognizer : IDisposable
             _strokeAdded.OnNext(dir);
         if (recognized is not null)
             _recognized.OnNext(recognized);
+        if (clicked is not null)
+            _clicked.OnNext(clicked);
     }
 
     private void StartCapture(int x, int y)
@@ -244,7 +263,7 @@ public sealed class GestureRecognizer : IDisposable
     }
 
     /// <summary>Handles the UP of the held button. Returns the gesture to emit, if any.</summary>
-    private Gesture? Release()
+    private Gesture? Release(ref IGestureAction? clicked)
     {
         var state = _state;
         var button = _heldButton;
@@ -259,7 +278,9 @@ public sealed class GestureRecognizer : IDisposable
             case HoldState.Capturing when !_actionFired:
                 if (_sequence.Count == 0)
                 {
-                    _queue.Post(() => _input.ButtonClick(button));
+                    clicked = _clickAction;
+                    if (clicked is null)
+                        _queue.Post(() => _input.ButtonClick(button));
                     return null;
                 }
                 return new Gesture([.. _sequence]);
@@ -328,5 +349,6 @@ public sealed class GestureRecognizer : IDisposable
         _holdTimer.Dispose();
         _recognized.Dispose();
         _strokeAdded.Dispose();
+        _clicked.Dispose();
     }
 }

@@ -72,7 +72,8 @@ public sealed class BindingStore
                 config.WheelMultiplier),
             config.HoldTimeoutMs,
             config.DisableInFullscreen,
-            [.. config.ExcludedApps ?? []]).Normalized();
+            [.. config.ExcludedApps ?? []],
+            _registry.Get(config.MiddleClickActionId ?? "")).Normalized();
 
         return new LoadResult(map, settings, null, skipped);
     }
@@ -98,6 +99,7 @@ public sealed class BindingStore
             HoldTimeoutMs = normalized.HoldTimeoutMs,
             DisableInFullscreen = normalized.DisableInFullscreen,
             ExcludedApps = [.. normalized.ExcludedApps],
+            MiddleClickActionId = normalized.MiddleClickAction?.Id,
         };
 
         var tmp = _path + ".tmp";

@@ -26,6 +26,9 @@ public sealed class BindingsConfig
 
     /// <summary>Process image names (e.g. "game.exe") where gestures and wheel amplification are off.</summary>
     public List<string> ExcludedApps { get; set; } = new();
+
+    /// <summary>Action id run by a short wheel (middle button) click. Null = off.</summary>
+    public string? MiddleClickActionId { get; set; }
 }
 
 public sealed class BindingEntry

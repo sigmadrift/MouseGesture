@@ -22,6 +22,7 @@ public partial class App : Application
     private LowLevelMouseHook? _hook;
     private GestureRecognizer? _recognizer;
     private WheelAmplifier? _wheelAmplifier;
+    private MiddleClickTrigger? _middleClick;
     private GestureDispatcher? _dispatcher;
     private IDisposable? _executedLogSub;
     private AppController? _controller;
@@ -97,20 +98,26 @@ public partial class App : Application
         {
             ShouldBypass = probe.ShouldBypass,
         };
-        _dispatcher = new GestureDispatcher(_recognizer, loaded.Map, _inputQueue);
+        _middleClick = new MiddleClickTrigger(_hook, _inputQueue, synthesizer)
+        {
+            ShouldBypass = probe.ShouldBypass,
+            DpiScale = ScreenProbe.GetDpiScale,
+        };
+        _dispatcher = new GestureDispatcher(_recognizer, _middleClick, loaded.Map, _inputQueue);
         _executedLogSub = _dispatcher.Executed.Subscribe(static e =>
         {
             if (e.Error is not null)
-                Logger.Error($"Action '{e.Action?.Id}' for gesture '{e.Gesture.Stroke}' failed", e.Error);
+                Logger.Error($"Action '{e.Action?.Id}' for {(e.Gesture is { } g ? $"gesture '{g.Stroke}'" : "wheel click")} failed", e.Error);
         });
 
-        _controller = new AppController(loaded.Map, loaded.Settings, registry, store, _recognizer, _wheelAmplifier, probe);
+        _controller = new AppController(loaded.Map, loaded.Settings, registry, store, _recognizer, _wheelAmplifier, _middleClick, probe);
         _controller.StateChanged += UpdateTrayState;
         _controller.Notice += OnControllerNotice;
 
         var s = _controller.Settings;
         Logger.Info($"Trigger: {s.Trigger}; Wheel: {s.Wheel.Enabled} {s.Wheel.Modifier} x{s.Wheel.Multiplier}; " +
-                    $"Hold: {s.HoldTimeoutMs}ms; Fullscreen off: {s.DisableInFullscreen}; Excluded: {s.ExcludedApps.Length}");
+                    $"Hold: {s.HoldTimeoutMs}ms; Fullscreen off: {s.DisableInFullscreen}; Excluded: {s.ExcludedApps.Length}; " +
+                    $"Wheel click: {s.MiddleClickAction?.Id ?? "-"}");
 
         try
         {
@@ -424,6 +431,7 @@ public partial class App : Application
         _trayIcon = null;
         _executedLogSub?.Dispose();
         _dispatcher?.Dispose();
+        _middleClick?.Dispose();
         _wheelAmplifier?.Dispose();
         _recognizer?.Dispose();
         _hook?.Dispose();

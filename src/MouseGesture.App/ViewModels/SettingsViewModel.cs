@@ -29,6 +29,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     public IReadOnlyList<IGestureAction> AvailableActions { get; }
     public IReadOnlyList<TriggerOption> TriggerOptions => TriggerOption.All;
     public IReadOnlyList<TriggerOption> WheelModifierOptions => TriggerOption.WheelModifiers;
+    public IReadOnlyList<MiddleClickOption> MiddleClickOptions { get; }
 
     public decimal WheelMultiplierMin => WheelSettings.MinMultiplier;
     public decimal WheelMultiplierMax => WheelSettings.MaxMultiplier;
@@ -56,6 +57,9 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     private TriggerOption _selectedTrigger = TriggerOption.All[0];
+
+    [ObservableProperty]
+    private MiddleClickOption _selectedMiddleClick;
 
     [ObservableProperty]
     private bool _isPaused;
@@ -100,6 +104,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         _controller = controller;
         AvailableActions = controller.Registry.AllActions;
         _selectedAction = AvailableActions.FirstOrDefault();
+        MiddleClickOptions = [MiddleClickOption.None, .. AvailableActions.Select(a => new MiddleClickOption(a, a.Name))];
+        _selectedMiddleClick = MiddleClickOption.None;
 
         SyncFromController();
         RefreshBindings();
@@ -112,7 +118,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         {
             Dispatcher.UIThread.Post(() =>
             {
-                var arrows = DirectionExtensions.StrokeToArrows(entry.Gesture.Stroke);
+                var arrows = entry.Gesture is { } g ? DirectionExtensions.StrokeToArrows(g.Stroke) : "휠 클릭";
                 var name = entry.Action?.Name ?? "(매핑 없음)";
                 var suffix = entry.Error is null ? "" : $"  ⚠ 실패: {entry.Error.Message}";
                 self.RecentLog.Insert(0, $"{DateTime.Now:HH:mm:ss}  {arrows}  →  {name}{suffix}");
@@ -142,6 +148,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         {
             var s = _controller.Settings;
             SelectedTrigger = TriggerOption.ForValue(s.Trigger);
+            SelectedMiddleClick = MiddleClickOptions.FirstOrDefault(o => o.Action == s.MiddleClickAction)
+                ?? MiddleClickOption.None;
             IsPaused = _controller.IsPaused;
             IsAutoStartEnabled = _controller.IsAutoStartEnabled;
             IsAutoStartBusy = _controller.IsAutoStartBusy;
@@ -180,6 +188,14 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
             return;
         StatusMessage = $"트리거 버튼: {value.Display}";
         _controller.SetTrigger(value.Value); // may replace the message with a conflict notice
+    }
+
+    partial void OnSelectedMiddleClickChanged(MiddleClickOption value)
+    {
+        if (_syncing || value is null)
+            return;
+        StatusMessage = $"휠 클릭 동작: {value.Display}";
+        _controller.SetMiddleClickAction(value.Action);
     }
 
     partial void OnIsPausedChanged(bool value)
