@@ -227,7 +227,7 @@ public partial class App : Application
         if (_autostartItem is not null)
         {
             _autostartItem.IsChecked = _controller.IsAutoStartEnabled;
-            _autostartItem.IsEnabled = !_controller.IsAutoStartBusy;
+            _autostartItem.IsEnabled = _controller.CanToggleAutoStart;
         }
         if (_trayIcon is not null)
             _trayIcon.ToolTipText = _controller.IsPaused ? "MouseGesture (일시정지)" : "MouseGesture";

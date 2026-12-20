@@ -44,6 +44,13 @@ public static class AutoStartManager
                string.Equals(task.Value.Command, path, StringComparison.OrdinalIgnoreCase);
     }
 
+    /// <summary>True when this executable's location allows registering the elevated task.</summary>
+    public static bool CanEnable()
+    {
+        var path = Environment.ProcessPath;
+        return !string.IsNullOrEmpty(path) && IsProtectedLocation(path, out _);
+    }
+
     public static AutoStartResult Set(bool enabled)
     {
         try
