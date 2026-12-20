@@ -101,12 +101,16 @@
                     </Grid>
 
                     <Grid ColumnDefinitions="160,*">
-                        <TextBlock Classes="label" Text="Windows 시작 시"/>
-                        <ToggleSwitch Grid.Column="1"
-                                      IsChecked="{Binding IsAutoStartEnabled}"
-                                      IsEnabled="{Binding !IsAutoStartBusy}"
-                                      OffContent="수동 실행"
-                                      OnContent="자동 실행"/>
+                        <TextBlock Classes="label" Text="Windows 시작 시" VerticalAlignment="Top" Margin="0,6,0,0"/>
+                        <StackPanel Grid.Column="1" Spacing="4">
+                            <ToggleSwitch IsChecked="{Binding IsAutoStartEnabled}"
+                                          IsEnabled="{Binding CanToggleAutoStart}"
+                                          OffContent="수동 실행"
+                                          OnContent="자동 실행"/>
+                            <TextBlock Opacity="0.6" FontSize="11" TextWrapping="Wrap"
+                                       IsVisible="{Binding IsAutoStartUnavailable}"
+                                       Text="현재 위치는 일반 권한으로도 파일을 바꿀 수 있어서 자동 실행을 등록할 수 없습니다. 인스톨러로 설치(Program Files)한 뒤 켜 주세요."/>
+                        </StackPanel>
                     </Grid>
 
                     <Grid ColumnDefinitions="160,*">

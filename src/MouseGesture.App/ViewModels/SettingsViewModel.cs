@@ -68,7 +68,10 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     private bool _isAutoStartEnabled;
 
     [ObservableProperty]
-    private bool _isAutoStartBusy;
+    private bool _canToggleAutoStart;
+
+    [ObservableProperty]
+    private bool _isAutoStartUnavailable;
 
     [ObservableProperty]
     private bool _wheelEnabled;
@@ -152,7 +155,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
                 ?? MiddleClickOption.None;
             IsPaused = _controller.IsPaused;
             IsAutoStartEnabled = _controller.IsAutoStartEnabled;
-            IsAutoStartBusy = _controller.IsAutoStartBusy;
+            CanToggleAutoStart = _controller.CanToggleAutoStart;
+            IsAutoStartUnavailable = !_controller.IsAutoStartAvailable && !_controller.IsAutoStartEnabled;
             // The configured state, not the amplifier's live state (which is off while paused).
             WheelEnabled = s.Wheel.Enabled;
             IsWheelBlockedByTrigger = s.Wheel.Enabled && !s.IsWheelEffective;

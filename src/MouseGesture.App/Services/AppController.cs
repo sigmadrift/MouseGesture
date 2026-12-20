@@ -59,6 +59,12 @@ public sealed class AppController
     public bool IsAutoStartEnabled { get; private set; }
     public bool IsAutoStartBusy { get; private set; }
 
+    /// <summary>False when this exe's location can't be registered (optimistic until checked).</summary>
+    public bool IsAutoStartAvailable { get; private set; } = true;
+
+    /// <summary>Turning autostart off stays possible even where it can't be turned on.</summary>
+    public bool CanToggleAutoStart => !IsAutoStartBusy && (IsAutoStartAvailable || IsAutoStartEnabled);
+
     /// <summary>Settings, pause or autostart state changed.</summary>
     public event Action? StateChanged;
 
@@ -168,7 +174,8 @@ public sealed class AppController
 
     public async Task RefreshAutoStartAsync()
     {
-        IsAutoStartEnabled = await Task.Run(AutoStartManager.IsEnabled);
+        (IsAutoStartAvailable, IsAutoStartEnabled) =
+            await Task.Run(() => (AutoStartManager.CanEnable(), AutoStartManager.IsEnabled()));
         StateChanged?.Invoke();
     }
 
