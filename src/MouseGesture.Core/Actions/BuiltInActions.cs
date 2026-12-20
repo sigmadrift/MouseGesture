@@ -63,6 +63,9 @@ public static class BuiltInActions
     public static IGestureAction VolumeMute { get; } =
         new KeyComboAction("VolumeMute", "음소거", VirtualKey.VolumeMute);
 
+    public static IGestureAction VoiceTyping { get; } =
+        new KeyComboAction("VoiceTyping", "음성 입력", VirtualKey.H, VirtualKey.LWin);
+
     public static IReadOnlyList<IGestureAction> All { get; } =
     [
         NextDesktop,
@@ -85,5 +88,6 @@ public static class BuiltInActions
         VolumeUp,
         VolumeDown,
         VolumeMute,
+        VoiceTyping,
     ];
 }

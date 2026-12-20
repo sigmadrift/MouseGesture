@@ -13,6 +13,7 @@ public enum VirtualKey : ushort
     C = 0x43,
     D = 0x44,
     E = 0x45,
+    H = 0x48,
     T = 0x54,
     V = 0x56,
     W = 0x57,
