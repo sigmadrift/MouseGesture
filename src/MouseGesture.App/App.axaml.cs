@@ -30,6 +30,9 @@ public partial class App : Application
     private SettingsWindow? _settingsWindow;
     private AboutWindow? _aboutWindow;
 
+    private const int TrayDoubleClickMs = 500;
+    private long _lastTrayClick;
+
     private NativeMenuItem? _pauseItem;
     private NativeMenuItem? _autostartItem;
 
@@ -195,7 +198,21 @@ public partial class App : Application
             ToolTipText = "MouseGesture",
             Menu = menu,
         };
-        icon.Clicked += (_, _) => ShowSettings();
+        // The tray icon only reports single clicks; open settings on the second of two
+        // clicks within the (default) Windows double-click time.
+        icon.Clicked += (_, _) =>
+        {
+            var now = Environment.TickCount64;
+            if (now - _lastTrayClick <= TrayDoubleClickMs)
+            {
+                _lastTrayClick = 0;
+                ShowSettings();
+            }
+            else
+            {
+                _lastTrayClick = now;
+            }
+        };
 
         UpdateTrayState();
         return icon;
